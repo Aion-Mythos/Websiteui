@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<title>Overly - Density O</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0E1B33"/><stop offset="1" stop-color="#070D1C"/></linearGradient>
+<linearGradient id="ring" gradientUnits="userSpaceOnUse" x1="120" y1="120" x2="400" y2="400"><stop offset="0" stop-color="#2DD4BF"/><stop offset="1" stop-color="#6366F1"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<g fill="none" stroke="url(#ring)" stroke-width="40" stroke-linecap="butt">
+<path d="M260.4 128.1A128 128 0 0 1 291.3 133.0"/>
+<path d="M299.7 135.7A128 128 0 0 1 327.6 149.9"/>
+<path d="M334.8 155.1A128 128 0 0 1 356.9 177.2"/>
+<path d="M362.1 184.4A128 128 0 0 1 376.3 212.3"/>
+<path d="M379.0 220.7A128 128 0 0 1 383.9 251.6"/>
+<path d="M383.9 260.4A128 128 0 0 1 379.0 291.3"/>
+<path d="M376.3 299.7A128 128 0 0 1 362.1 327.6"/>
+<path d="M356.9 334.8A128 128 0 0 1 334.8 356.9"/>
+<path d="M327.6 362.1A128 128 0 0 1 299.7 376.3"/>
+<path d="M291.3 379.0A128 128 0 0 1 260.4 383.9"/>
+<path d="M247.6 383.7A128 128 0 0 1 224.6 380.1"/>
+<path d="M208.5 374.9A128 128 0 0 1 187.8 364.3"/>
+<path d="M174.1 354.4A128 128 0 0 1 157.6 337.9"/>
+<path d="M147.7 324.2A128 128 0 0 1 137.1 303.5"/>
+<path d="M131.9 287.4A128 128 0 0 1 128.3 264.4"/>
+<path d="M128.3 247.6A128 128 0 0 1 131.9 224.6"/>
+<path d="M138.7 204.8A128 128 0 0 1 145.6 191.2"/>
+<path d="M160.3 171.1A128 128 0 0 1 171.1 160.3"/>
+<path d="M191.2 145.6A128 128 0 0 1 204.8 138.7"/>
+<path d="M228.5 131.0A128 128 0 0 1 243.6 128.6"/>
+</g>
+</svg>

@@ -2,7 +2,11 @@
 //! the daemon passes in (sysfs attribute maps, timestamps, commands) and
 //! answers with values (decisions, effects).
 
+pub mod config;
+pub mod faults;
 pub mod health;
+pub mod history;
+pub mod profile;
 pub mod smoothing;
 pub mod sysfs;
 pub mod timeleft;

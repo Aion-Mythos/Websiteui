@@ -1,0 +1,95 @@
+# /etc/pbd/pbd.toml: configuration for pbd, the battery-aware power daemon.
+#
+# Every value below is the built-in default, so this file can be deleted or
+# left as is. Change what you need and run `systemctl reload pbd`
+# (or send the daemon SIGHUP) to apply it without a restart.
+
+[profiles]
+# Profile used on external power: "performance", "balanced" or "power-saver".
+ac = "balanced"
+# Profile used on battery when nothing is wrong.
+battery = "balanced"
+
+[thresholds]
+# Switch to power-saver below this much time left (minutes)...
+low_time_left_min = 30.0
+# ...or below this charge (%). Uses the percentage rescaled to the learned
+# cutoff, so a battery that dies at 20% reads 0% there.
+low_charge_pct = 20.0
+# Health (full capacity / design capacity) below this counts as a worn
+# battery: you get a notice, and the daemon never goes above "balanced".
+worn_health = 0.60
+# "Fast drain" warning when the smoothed time left drops below this (minutes).
+fast_drain_min = 15.0
+# "Near cutoff" critical warning below this much time left (minutes)...
+near_cutoff_min = 5.0
+# ...but only while at most this much usable charge is left (%). This stops a
+# short burst of heavy load from ever counting as critical.
+near_cutoff_max_pct = 15.0
+# "Near cutoff" also fires within this many points of the learned 0%.
+near_cutoff_margin_pct = 3.0
+# Voltage sag fires when voltage_now is within this fraction above the
+# design voltage floor (0.03 = 3%), or at/below the learned voltage floor.
+sag_margin = 0.03
+# Consecutive low-voltage readings needed before sag counts (filters spikes).
+sag_confirm_samples = 2
+# How to read the battery's voltage_min_design:
+#   "auto"    - assume it is the nominal voltage (common) unless a near-full
+#               reading proves it is the real minimum
+#   "minimum" - it is the real empty voltage
+#   "nominal" - it is the nominal voltage; the floor is 85% of it
+design_voltage = "auto"
+# A drop of at least this many percentage points...
+jump_points = 5.0
+# ...within this many seconds, more than the drain explains, is a "jump".
+jump_window_s = 60.0
+# How long a detected jump stays listed as an active fault (seconds).
+jump_hold_s = 600.0
+# An abrupt shutdown on battery above this % is treated as a crash, not a
+# battery cutoff, and is not learned.
+max_learned_cutoff_pct = 40.0
+
+[timing]
+# A new automatic profile must be wanted this long before it is applied (s).
+hysteresis_s = 30.0
+# Fallback re-read intervals (s). Battery changes also wake the daemon
+# through kernel uevents, so these are only a safety net.
+poll_ac_s = 60.0
+poll_battery_s = 20.0
+poll_warning_s = 5.0
+# Drain is averaged over this rolling window (s).
+smoothing_window_s = 120.0
+# An unanswered warning is shown once more after this long (s), then stops.
+warning_repeat_s = 300.0
+# The same warning level is never raised twice within this long (s).
+# Critical warnings are exempt.
+rate_limit_s = 300.0
+# Critical warnings count down this long before suspending (s).
+countdown_s = 60.0
+# Bursts of battery uevents within this long are folded into one read (s).
+uevent_debounce_s = 1.0
+
+[suspend]
+# Suspend when a critical warning's countdown runs out unanswered.
+# false = warn only, never suspend.
+auto_suspend = true
+
+[battery]
+# Stop charging at this % (charge_control_end_threshold). Written once at
+# start-up and on reload, never per profile. Left alone when unset.
+# charge_stop_threshold = 80
+
+[backends]
+# Drive /sys/firmware/acpi/platform_profile when the firmware has it.
+platform_profile = true
+# Drive the CPU energy_performance_preference (intel_pstate / amd_pstate).
+cpu_epp = true
+
+[history]
+# Sample history kept in /var/lib/pbd/history.log (hours).
+max_hours = 24.0
+# Batch writes: flush at most this often on AC, on battery, and when the
+# battery is low or a warning is active (s).
+flush_ac_s = 600.0
+flush_battery_s = 120.0
+flush_low_s = 30.0

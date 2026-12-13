@@ -1,0 +1,9 @@
+post_install() {
+    echo ">>> Enable the daemon:      systemctl enable --now pbd.service"
+    echo ">>> Enable notifications:   systemctl --user enable --now pbd-agent.service"
+    echo ">>> pbd refuses to start while power-profiles-daemon, TLP or auto-cpufreq is active."
+}
+
+post_upgrade() {
+    systemctl try-reload-or-restart pbd.service >/dev/null 2>&1 || true
+}

@@ -134,10 +134,15 @@ struct Setup {
     conn: Connection,
     _bus: Bus,
     sys: PathBuf,
+    cfg: PathBuf,
     _tmp: tempfile::TempDir,
 }
 
 impl Setup {
+    fn hup(&self) {
+        unsafe { libc::kill(self._daemon.0.id() as i32, libc::SIGHUP) };
+    }
+
     fn bat(&self, attr: &str, value: &str) {
         std::fs::write(self.sys.join("class/power_supply/BAT0").join(attr), format!("{value}\n")).unwrap();
     }
@@ -179,7 +184,7 @@ async fn setup(fixture_name: &str, learned: Option<&str>) -> Setup {
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    Setup { _daemon: daemon, conn, _bus: bus, sys, _tmp: tmp }
+    Setup { _daemon: daemon, conn, _bus: bus, sys, cfg, _tmp: tmp }
 }
 
 async fn within<F: std::future::Future>(secs: u64, f: F) -> F::Output {
@@ -344,4 +349,27 @@ async fn no_battery_stays_idle() {
     assert_eq!(pbd.percentage().await.unwrap(), -1.0);
     assert_eq!(pbd.reason().await.unwrap(), "no battery");
     assert_eq!(ppd.active_profile().await.unwrap(), "balanced");
+}
+
+#[tokio::test]
+async fn sighup_reloads_config_and_survives_a_bad_one() {
+    let s = setup("energy", None).await;
+    let ppd = PpdProxy::new(&s.conn).await.unwrap();
+    assert_eq!(ppd.active_profile().await.unwrap(), "balanced");
+    let mut changes = ppd.receive_active_profile_changed().await;
+    std::fs::write(&s.cfg, format!("{FAST_CONFIG}\n[profiles]\nbattery = \"power-saver\"\n")).unwrap();
+    s.hup();
+    within(3, async {
+        while let Some(c) = changes.next().await {
+            if c.get().await.unwrap() == "power-saver" {
+                break;
+            }
+        }
+    })
+    .await;
+    // a broken file is rejected and the running configuration kept
+    std::fs::write(&s.cfg, "[profiles]\nbattery = \"turbo\"\n").unwrap();
+    s.hup();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(ppd.active_profile().await.unwrap(), "power-saver");
 }

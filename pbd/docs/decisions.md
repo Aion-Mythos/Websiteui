@@ -75,3 +75,107 @@ Calls made where the brief left room, roughly in the order they came up.
 - **D19. Batching makes learning conservative.** The last sample on disk may be up
   to one flush interval older than the real death, so the learned cutoff can read a
   little high. That errs toward warning early, which is the safe side.
+
+## Engine and mode selection
+
+- **D20. One pure engine.** All behaviour lives in `pbd_core::engine::Engine`, a
+  synchronous state machine. It takes readings, commands and the time, and returns
+  effects. It also says when it next needs waking, so the daemon has no fixed polling
+  loop. Timers use the monotonic clock, which doesn't advance during suspend; wall time
+  is used only for logs and deadlines shown to people.
+- **D21. Hysteresis exemptions.** These skip the 30 s wait: the first decision at
+  start-up, manual changes (set/hold/auto, PPD setter, app holds, config reload), and
+  any decision forced by a critical fault. Everything automatic waits, including
+  plugging in, so a loose connector can't flap the profile.
+- **D22. Which faults force power-saver (rule 3).** Any fault at warning level or above,
+  plus a % jump (the % can't be trusted). Wear and the learned-cutoff notice don't;
+  otherwise rule 5 ("health < 60 % → at most balanced") could never apply.
+- **D23. Manual choices.** `pbctl set` and the PPD `ActiveProfile` setter are a choice
+  with no expiry, until `pbctl auto`. Precedence: a timed `pbctl hold` > application
+  holds (`HoldProfile`) > the plain choice. As in PPD, a new user choice releases app
+  holds, and when several apps hold, power-saver wins over performance. Holds end when
+  their bus client disconnects. `HoldProfile("balanced")` is rejected, as in PPD.
+- **D24. `Profiles` always lists all three profiles**, even with no backend. Toggles keep
+  working, and the choice still drives warnings and the reason text. Missing drivers are
+  reported as `placeholder`, like PPD.
+- **D25. Usable charge uses the effective percentage.** "Charge < 20 %" (rule 4) is
+  measured on the percentage rescaled so the learned cutoff reads 0 %.
+
+## Warnings
+
+- **D26. Critical "Plug in" buys one countdown.** Pressing it closes the popup and
+  suspends nothing for one more countdown. If AC still hasn't appeared, the warning is
+  raised again, unanswered, with a fresh countdown. This respects "only suspend when
+  unanswered" without letting one click run the battery flat. "Dismiss" sent for a
+  critical warning is treated the same way. "Suspend now" suspends even with
+  `auto_suspend = false` (it's an explicit request).
+- **D27. The deadline re-checks the condition.** At 0 the daemon suspends only if the
+  critical fault is still active. A sag that recovers when the load stops cancels the
+  countdown: no suspend during heavy work that ends in time.
+- **D28. Notices.** One per fault kind per boot. A notice stays listed until dismissed
+  or until its fault goes away. Several notices at once are queued behind the 5-minute
+  rate limit, not dropped. The worn-battery notice is about the pack itself, so it
+  survives plugging in; every warning and countdown is cancelled by AC.
+- **D29. Closing a popup.** Closing a notice or warning notification counts as
+  *Dismiss*, so it isn't repeated. Closing a critical one answers nothing: the countdown
+  continues, and the agent shows it again on its next 1 s tick.
+- **D30. After resume** every countdown is reset, so a deadline that passed during
+  sleep can't fire the instant the machine wakes. The profile is re-applied, because
+  some firmware forgets `platform_profile` over sleep.
+
+## D-Bus, polkit and frontends
+
+- **D31. polkit actions.** `switch-profile` and `hold-profile` keep PPD's action ids, so
+  existing desktop rules still apply. pbd adds `org.wernix.pbd.control` (pbctl
+  commands) and `org.wernix.pbd.respond-warning` (answering warnings, registering a
+  frontend). Callers with uid 0 skip polkit. pbctl calls allow interactive
+  authentication; toggles and agents do not. In `--session-bus` mode polkit is off.
+- **D32. Unknown numbers are `-1`** on D-Bus (D-Bus has no optional type).
+- **D33. Primary frontend.** The latest `RegisterFrontend` wins. It ends on
+  `UnregisterFrontend` or when that client leaves the bus (`NameOwnerChanged`). The agent
+  then re-reads `ActiveWarnings` and shows what's still active. A pbd restart (bus owner
+  change) makes the agent drop its popups and resync, since warning ids restart.
+- **D34. Signals are sent without interface locks.** The main loop emits signals and
+  `PropertiesChanged` through static emitters, and answers callers before emitting.
+  So a property setter waiting on the loop can never deadlock with it.
+- **D35. Property names.** The hold description is `HoldDescription`, because `Hold`
+  is the method.
+
+## Daemon
+
+- **D36. Conflict check.** pbd refuses to start if a conflicting process is running
+  (`/proc` scan, which works without systemd and catches auto-cpufreq's Python process)
+  or a conflicting unit is active (systemd over D-Bus, system bus only). It also refuses
+  if another program already owns the PPD bus names. `--skip-conflict-check` exists for
+  debugging and is used by the tests.
+- **D37. Suspend chain.** Each of `CanSuspend` and `CanHibernate` must answer `yes` or
+  `challenge` before its call is tried. `PowerOff` is the last resort and is always
+  tried. `--dry-run-suspend` logs instead (tests). Before suspending, the history is
+  flushed. `PrepareForSleep` writes sleep/wake markers.
+- **D38. Samples are recorded at the poll cadence.** That's one per poll interval
+  (±10 %), not one per uevent, so chatty firmware can't bloat the log.
+- **D39. Uevent bursts are debounced** (1 s, `uevent_debounce_s`) into one sysfs read.
+- **D40. Missing config file means defaults.** An unreadable or invalid file is fatal at
+  start-up (fail loudly). On SIGHUP it is rejected and the running configuration kept.
+
+## Frontends, CLI, packaging
+
+- **D41. pbctl durations.** A bare number means minutes (`pbctl hold performance 45`).
+  `forever` or `0` means no expiry.
+- **D42. The agent ticks once a second only while a critical countdown is on
+  screen.** Otherwise it sleeps on D-Bus signals.
+- **D43. systemd units.** `pbd.service` is `Type=dbus` with
+  `Alias=power-profiles-daemon.service`, so anything that references PPD's unit finds
+  pbd, plus `Conflicts=` with the three daemons. It uses `ProtectSystem=strict` and
+  related hardening. It keeps writable `/sys` (needed for the backends) and has no
+  capability restrictions, because sysfs writes rely on root's file permissions. D-Bus
+  activation files for all three names point at `pbd.service`. A system bus policy lets
+  root own the names and anyone talk to them; authorization happens in polkit.
+- **D44. PKGBUILD source.** pbd currently lives in a subdirectory of the website repo,
+  so the PKGBUILD builds from that git repo (`sha256sums=SKIP`). Switch `source=` to a
+  release tarball with a real checksum before publishing to the AUR. `check()` runs
+  only the pure `pbd-core` suite, since the D-Bus integration tests need a bus and
+  process spawning that some clean chroots don't allow.
+- **D45. The license text** is the GPL-3 text from the build machine's
+  `/usr/share/common-licenses`, because gnu.org is outside this environment's network
+  allowlist.

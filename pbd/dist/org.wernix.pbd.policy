@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- pbd's polkit actions. The first two keep power-profiles-daemon's ids so
+     desktop policies written for PPD keep working. -->
+<policyconfig>
+  <vendor>Wernix OS</vendor>
+
+  <action id="org.freedesktop.UPower.PowerProfiles.switch-profile">
+    <description>Switch the power profile</description>
+    <message>Authentication is required to switch the power profile</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+  </action>
+
+  <action id="org.freedesktop.UPower.PowerProfiles.hold-profile">
+    <description>Hold a power profile for an application</description>
+    <message>Authentication is required to hold a power profile</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+  </action>
+
+  <action id="org.wernix.pbd.control">
+    <description>Control pbd (set, hold, test warnings, forget the learned cutoff)</description>
+    <message>Authentication is required to control the power daemon</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+  </action>
+
+  <action id="org.wernix.pbd.respond-warning">
+    <description>Answer battery warnings and show them</description>
+    <message>Authentication is required to answer battery warnings</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

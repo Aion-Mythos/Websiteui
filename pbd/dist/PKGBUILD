@@ -1,0 +1,65 @@
+# Maintainer: Wernix OS <packages@wernix.invalid>
+pkgname=pbd
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Battery-aware power profiles daemon: drop-in power-profiles-daemon replacement that doesn't trust the percentage"
+arch=('x86_64' 'aarch64')
+url="https://github.com/aion-mythos/websiteui/tree/main/pbd"
+license=('GPL-3.0-or-later')
+depends=('gcc-libs' 'glibc' 'dbus' 'polkit' 'systemd')
+makedepends=('cargo' 'git')
+checkdepends=('dbus')
+optdepends=('libnotify: a notification daemon is needed for pbd-agent popups (mako, dunst, GNOME, KDE...)')
+provides=('power-profiles-daemon')
+conflicts=('power-profiles-daemon' 'tlp' 'auto-cpufreq')
+backup=('etc/pbd/pbd.toml')
+install=pbd.install
+# Set to the release tarball when publishing to the AUR, e.g.
+# source=("$pkgname-$pkgver.tar.gz::https://example.org/pbd/archive/v$pkgver.tar.gz")
+source=("$pkgname::git+https://github.com/aion-mythos/websiteui.git")
+sha256sums=('SKIP')
+
+_src() { cd "$srcdir/$pkgname/pbd"; }
+
+prepare() {
+    _src
+    export RUSTUP_TOOLCHAIN=stable
+    cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+    _src
+    export RUSTUP_TOOLCHAIN=stable
+    export CARGO_TARGET_DIR=target
+    cargo build --frozen --release --workspace
+}
+
+check() {
+    _src
+    export RUSTUP_TOOLCHAIN=stable
+    # The pure logic suite; the D-Bus integration tests need a dbus-daemon
+    # and spawn processes, which some clean chroots don't allow.
+    cargo test --frozen --release -p pbd-core
+}
+
+package() {
+    _src
+    install -Dm755 target/release/pbd       "$pkgdir/usr/bin/pbd"
+    install -Dm755 target/release/pbctl     "$pkgdir/usr/bin/pbctl"
+    install -Dm755 target/release/pbd-agent "$pkgdir/usr/bin/pbd-agent"
+
+    install -Dm644 dist/pbd.service       "$pkgdir/usr/lib/systemd/system/pbd.service"
+    install -Dm644 dist/pbd-agent.service "$pkgdir/usr/lib/systemd/user/pbd-agent.service"
+    install -Dm644 dist/pbd.toml          "$pkgdir/etc/pbd/pbd.toml"
+
+    install -Dm644 dist/org.wernix.pbd.conf   "$pkgdir/usr/share/dbus-1/system.d/org.wernix.pbd.conf"
+    for n in org.freedesktop.UPower.PowerProfiles net.hadess.PowerProfiles org.wernix.Pbd1; do
+        install -Dm644 "dist/$n.service" "$pkgdir/usr/share/dbus-1/system-services/$n.service"
+    done
+    install -Dm644 dist/org.wernix.pbd.policy "$pkgdir/usr/share/polkit-1/actions/org.wernix.pbd.policy"
+    install -Dm644 dist/50-pbd.rules          "$pkgdir/usr/share/polkit-1/rules.d/50-pbd.rules"
+
+    install -Dm644 README.md         "$pkgdir/usr/share/doc/pbd/README.md"
+    install -Dm644 docs/decisions.md "$pkgdir/usr/share/doc/pbd/decisions.md"
+    install -Dm644 LICENSE           "$pkgdir/usr/share/licenses/pbd/LICENSE"
+}

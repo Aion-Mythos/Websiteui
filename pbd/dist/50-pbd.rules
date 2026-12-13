@@ -1,0 +1,13 @@
+// pbd: the user at the machine (local, active session) may change power
+// profiles and answer battery warnings without a password. This matches the
+// defaults in org.wernix.pbd.policy and keeps working if a distribution
+// tightens those defaults elsewhere.
+polkit.addRule(function(action, subject) {
+    if ((action.id == "org.freedesktop.UPower.PowerProfiles.switch-profile" ||
+         action.id == "org.freedesktop.UPower.PowerProfiles.hold-profile" ||
+         action.id == "org.wernix.pbd.control" ||
+         action.id == "org.wernix.pbd.respond-warning") &&
+        subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+});

@@ -1,0 +1,41 @@
+[Unit]
+Description=Battery-aware power profiles daemon
+Documentation=https://github.com/aion-mythos/websiteui/tree/main/pbd
+# pbd replaces these; systemd stops them when pbd starts.
+Conflicts=power-profiles-daemon.service tlp.service auto-cpufreq.service
+After=dbus.service
+
+[Service]
+Type=dbus
+BusName=org.freedesktop.UPower.PowerProfiles
+ExecStart=/usr/bin/pbd
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=2
+StateDirectory=pbd
+StateDirectoryMode=0755
+
+# Hardening. pbd needs to write /sys (profiles, EPP, charge threshold), read
+# /proc (conflict check), talk to the system bus and read kernel uevents.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=no
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target
+Alias=power-profiles-daemon.service

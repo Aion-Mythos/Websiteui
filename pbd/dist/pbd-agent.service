@@ -1,0 +1,13 @@
+[Unit]
+Description=pbd battery warnings as desktop notifications
+Documentation=https://github.com/aion-mythos/websiteui/tree/main/pbd
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/pbd-agent
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

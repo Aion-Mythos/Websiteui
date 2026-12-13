@@ -1,7 +1,19 @@
 [package]
 name = "pbd-agent"
+description = "User-session notifier for pbd warnings"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
+pbd-core.workspace = true
+zbus.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+tempfile = "3"
+libc.workspace = true
+tokio = { version = "1", features = ["rt", "macros", "time"] }

@@ -375,6 +375,16 @@ dependencies = [
 [[package]]
 name = "pbd-agent"
 version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "libc",
+ "pbd-core",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "zbus",
+]
 
 [[package]]
 name = "pbd-core"

@@ -273,26 +273,30 @@ impl Engine {
         (tl, h)
     }
 
+    /// Precedence: a timed `pbctl hold` > application holds (PPD
+    /// `HoldProfile`, which override the user's choice until released) >
+    /// the user's choice (`Set` / the `ActiveProfile` setter).
     fn effective_hold(&mut self, now: f64, fx: &mut Vec<Effect>) -> Option<(Profile, String)> {
-        if let Some(m) = &self.manual {
-            if m.until.is_some_and(|u| now >= u) {
-                self.manual = None;
-                fx.push(Effect::HoldsChanged);
-            } else {
-                let why = match m.until {
-                    None => format!("manual: {}", m.profile),
-                    Some(u) => format!("manual: {} for {}", m.profile, crate::faults::fmt_duration(u - now)),
-                };
-                return Some((m.profile, why));
-            }
+        if self.manual.as_ref().is_some_and(|m| m.until.is_some_and(|u| now >= u)) {
+            self.manual = None;
+            fx.push(Effect::HoldsChanged);
+        }
+        if let Some(m) = &self.manual
+            && let Some(u) = m.until
+        {
+            let why = format!("manual: {} for {}", m.profile, crate::faults::fmt_duration(u - now));
+            return Some((m.profile, why));
         }
         // PPD semantics: power-saver holds win over performance holds.
-        let pick = self
+        let app = self
             .app_holds
             .iter()
             .find(|h| h.profile == Profile::PowerSaver)
-            .or_else(|| self.app_holds.first())?;
-        Some((pick.profile, format!("held by {}: {}", pick.app_id, pick.reason)))
+            .or_else(|| self.app_holds.first());
+        if let Some(h) = app {
+            return Some((h.profile, format!("held by {}: {}", h.app_id, h.reason)));
+        }
+        self.manual.as_ref().map(|m| (m.profile, format!("manual: {}", m.profile)))
     }
 
     fn evaluate(&mut self, t: Time, manual_change: bool, fx: &mut Vec<Effect>) {
@@ -613,6 +617,33 @@ mod tests {
         let (_, fx) = e.command(Command::Set(Profile::Balanced), at(5.0));
         assert!(fx.contains(&Effect::HoldReleased(1)), "a user choice releases app holds");
         assert!(e.app_holds().is_empty());
+    }
+
+    #[test]
+    fn app_hold_overrides_user_choice_until_released() {
+        let mut e = Engine::new(Config::default(), Learned::default());
+        e.update(healthy(80.0, 8.0, false), at(0.0));
+        let _ = e.command(Command::Set(Profile::Performance), at(1.0));
+        let (r, fx) = e.command(
+            Command::AppHold {
+                profile: Profile::PowerSaver,
+                reason: "battery saver".into(),
+                app_id: "org.gnome.Shell".into(),
+                owner: ":1.9".into(),
+            },
+            at(2.0),
+        );
+        assert_eq!(applied(&fx), vec![Profile::PowerSaver]);
+        let Ok(Reply::Cookie(c)) = r else { panic!() };
+        let (_, fx) = e.command(Command::AppRelease { cookie: c }, at(3.0));
+        assert_eq!(applied(&fx), vec![Profile::Performance], "back to the user's choice");
+        // but a timed manual hold beats app holds
+        let _ = e.command(
+            Command::AppHold { profile: Profile::PowerSaver, reason: "x".into(), app_id: "a".into(), owner: ":1.9".into() },
+            at(4.0),
+        );
+        let (_, fx) = e.command(Command::Hold { profile: Profile::Performance, duration_s: Some(60.0) }, at(5.0));
+        assert_eq!(applied(&fx), vec![Profile::Performance]);
     }
 
     /// The motivating case, end to end: a worn pack that died at 20 % / 10.9 V

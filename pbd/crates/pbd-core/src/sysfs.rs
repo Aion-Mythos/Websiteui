@@ -99,6 +99,7 @@ pub fn parse_supply(name: &str, attrs: &HashMap<String, String>) -> Supply {
     let is_adapter_name = name.starts_with("AC") || name.starts_with("ADP");
     match kind {
         "Battery" if scope == "Device" => Supply::Ignored,
+        "Battery" if num(attrs, "present") == Some(0.0) => Supply::Ignored,
         "Battery" => Supply::Battery(BatteryReading {
             name: name.to_string(),
             capacity: num(attrs, "capacity").filter(|c| (0.0..=100.0).contains(c)),
@@ -424,6 +425,12 @@ mod tests {
     fn peripheral_batteries_are_ignored() {
         let a = attrs(&[("type", "Battery"), ("scope", "Device"), ("capacity", "80")]);
         assert_eq!(parse_supply("hidpp_battery_0", &a), Supply::Ignored);
+    }
+
+    #[test]
+    fn empty_battery_bay_is_ignored() {
+        let a = attrs(&[("type", "Battery"), ("present", "0"), ("capacity", "0")]);
+        assert_eq!(parse_supply("BAT1", &a), Supply::Ignored);
     }
 
     #[test]

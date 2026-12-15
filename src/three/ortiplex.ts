@@ -56,6 +56,8 @@ export class Ortiplex {
   private meshes: Mesh[] = [];
   private edges: LineSegments[] = [];
   private shadow: Mesh;
+  private blueprint = false;
+  private shadowOn = true;
 
   constructor(private m: MaterialSet) {
     this.root.name = "ortiplex";
@@ -311,7 +313,12 @@ export class Ortiplex {
         geo.setAttribute("position", new Float32BufferAttribute(out, 3));
         box.dispose();
       } else {
-        geo = new EdgesGeometry(mesh.geometry, mesh === this.core ? 1 : 24);
+        // The core's dense facets meet at ~5°, so every edge would pass the 1° threshold
+        // and draw a moiré disc. Trace a low-detail stand-in sphere instead.
+        geo =
+          mesh === this.core
+            ? new EdgesGeometry(new IcosahedronGeometry(CORE.diameter / 2, CORE.edgeDetail), 1)
+            : new EdgesGeometry(mesh.geometry, 24);
       }
       const lines = new LineSegments(geo, this.m.line);
       lines.position.copy(mesh.position);
@@ -327,7 +334,18 @@ export class Ortiplex {
     if (on) this.buildEdges();
     for (const m of this.meshes) m.visible = !on;
     for (const e of this.edges) e.visible = on;
-    this.shadow.visible = !on;
+    this.blueprint = on;
+    this.syncShadow();
+  }
+
+  /** The contact shadow only exists in the light theme; dark hides the mesh, so no draw call. */
+  setShadow(on: boolean) {
+    this.shadowOn = on;
+    this.syncShadow();
+  }
+
+  private syncShadow() {
+    this.shadow.visible = this.shadowOn && !this.blueprint;
   }
 
   /** Applies the explode amount (0 assembled, 1 apart) with per-part delay. */

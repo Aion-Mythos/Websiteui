@@ -11,6 +11,8 @@ export const CORE = {
   diameter: 18,
   /** Icosahedron subdivision: dense facets read as a micro-patterned surface. */
   detail: 10,
+  /** Subdivision of the stand-in sphere the blueprint wireframe is drawn from. */
+  edgeDetail: 4,
 } as const;
 
 /** Inner gimbal rings on perpendicular axes. Section: radial width × axial height. */

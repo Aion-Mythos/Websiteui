@@ -40,6 +40,8 @@ type Options = {
 
 const VFOV = 30;
 const BEAT = 2.4; // clock seconds per beat
+/** Core resting glow per theme: base level plus the breathing swing on top. */
+const CORE_GLOW = { light: { base: 0.16, breath: 0.16 }, dark: { base: 0.5, breath: 0.3 } } as const;
 const NARROW = 768;
 
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
@@ -115,6 +117,7 @@ export class Engine {
     await tick();
 
     this.ortiplex = new Ortiplex(this.materials);
+    this.ortiplex.setShadow(this.palette.light);
     this.scene.add(this.ortiplex.root);
     onProgress(0.55);
     await tick();
@@ -205,6 +208,7 @@ export class Engine {
     this.palette = readPalette();
     this.scene.environment = this.studio.bake(this.palette);
     retint(this.materials, this.palette);
+    this.ortiplex.setShadow(this.palette.light);
     this.post.setBackground(this.palette.backgroundCss);
     this.applyExposure();
   }
@@ -356,8 +360,9 @@ export class Engine {
     const o = this.ortiplex;
     o.ringMid.rotation.x = this.angMid;
     o.ringInner.rotation.z = this.angInner;
-    const breath = reduced ? 0 : 0.5 + 0.5 * Math.sin((this.time / BEAT) * Math.PI * 2);
-    const glow = (this.palette.light ? 0.16 : 0.5) + breath * (this.palette.light ? 0.16 : 0.3) + this.beatFlash * 0.3 + st.ignite * 2.4 + this.flare * 9;
+    const breath = reduced ? 0.5 : 0.5 + 0.5 * Math.sin((this.time / BEAT) * Math.PI * 2);
+    const rest = this.palette.light ? CORE_GLOW.light : CORE_GLOW.dark;
+    const glow = rest.base + breath * rest.breath + this.beatFlash * 0.3 + st.ignite * 2.4 + this.flare * 9;
     this.materials.core.emissiveIntensity = glow;
     o.core.rotation.y = this.time * 0.05;
 
